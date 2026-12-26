@@ -1,0 +1,43 @@
+Local test on Linux, Python 3.12.16
+test_bad_c_and_e_no_consumption (test_auth.ApiTests.test_bad_c_and_e_no_consumption) ... ok
+test_official_and_replay (test_auth.ApiTests.test_official_and_replay) ... ok
+test_order_and_restart (test_auth.ApiTests.test_order_and_restart) ... ok
+test_parallel (test_auth.ApiTests.test_parallel) ... ok
+test_private_config (test_auth.ApiTests.test_private_config) ... ok
+test_reject_malformed (test_auth.ApiTests.test_reject_malformed) ... ok
+test_unavailable (test_auth.ApiTests.test_unavailable) ... ok
+test_unknown_uid_and_wrong_keys (test_auth.ApiTests.test_unknown_uid_and_wrong_keys) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.058s
+
+OK
+
+HTTP demo (two identical requests)
+200 {"result":"OK"}
+403 {"result":"NG"}
+
+Separate private configuration using random test secrets: public sample rejected.
+No real tag tested.
+
+== 再検証 (Python 3.14.4, cryptography 46.0.5 / starlette 1.9.0 / uvicorn 0.54.0 / httpx 0.28.1) ==
+既存の自動テスト 8 件: すべて OK（削除・弱体化なし）。
+
+demo モード（公開テスト値・一時DB）をローカル起動して HTTP で実呼び出し:
+  200 {"result":"OK"}   初回
+  403 {"result":"NG"}   同一データ再送
+  GET /verify -> 405 / GET /tap -> 404 / 不正JSON -> 400 / 余分な項目 -> 400 /
+  Origin ヘッダ付き -> 400 / クエリ文字列付き -> 400
+
+run モード（本番経路。プロジェクト外の秘密ファイル, 権限600, ランダム鍵）をローカル起動し、
+検証用に生成した有効な (e,c) で完了条件を実呼び出し確認:
+  初回(counter=11, floor=10)      -> 200 OK
+  同一データ再送(11)              -> 403 NG
+  同時送信8発(12)                 -> 200×1, 403×7（原子的な条件付き更新で1件のみ成功）
+  過去値(5)                       -> 403 NG
+  飛び番(20)                      -> 200 OK（飛び番は許可）
+  MAC改変(21,偽c)                 -> 403 NG、その後の正しい(21) -> 200 OK（失敗でカウンター非消費）
+  サーバー再起動（同一DB）後 再送(20) -> 403 NG（カウンターは永続・初期化されない）
+  稼働中にDBファイルを削除        -> 503 {"result":"NG"}（DB不可時は許可しない）
+検証用の (e,c) 生成補助はローカル確認限りで、納品物には含めていません（カード書込み・鍵送信機能は未実装）。
+実カード・工場最終設定・外部公開・Windows 実行は未確認。
